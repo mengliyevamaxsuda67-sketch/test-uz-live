@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: test-uz
+    runtime: node
+    plan: starter        # doimiy disk faqat pullik rejada mavjud
+    buildCommand: echo "no build needed"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: NODE_VERSION
+        value: "22"
+      - key: TEACHER_LOGIN
+        value: ustoz
+      - key: TEACHER_PASSWORD
+        sync: false      # Render panelida o'zingiz kiriting
