@@ -1,11 +1,14 @@
 {
   "name": "test-uz-live",
   "version": "1.0.0",
-  "description": "TEST.UZ — jonli viktorina (Kahoot uslubida), tashqi kutubxonasiz",
+  "description": "TEST.UZ — jonli viktorina (Kahoot uslubida), Turso (libSQL) bilan",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node test/e2e.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0"
   },
   "engines": {
     "node": ">=22.13"
