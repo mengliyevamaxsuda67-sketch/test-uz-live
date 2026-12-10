@@ -33,7 +33,7 @@ function signToken(payloadObj) {
 }
 
 function verifyToken(token) {
-  if (!token || typeof token !== 'string') return null;
+  if (!token || typeof token !== 'string' || !SECRET) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
@@ -781,7 +781,6 @@ async function handleRequest(req, res) {
       game.answers.set(pid, { choice, isCorrect, points });
       broadcastGame(game);
 
-      // Hamma javob bersa, savolni erta yakunlash
       if (game.players.size > 0 && game.answers.size >= game.players.size) {
         startReveal(game);
       }
@@ -840,7 +839,7 @@ async function importLegacyIfExists() {
     await db.importLegacy(obj);
     fs.renameSync(legacyFile, `${legacyFile}.imported`);
   } catch (err) {
-    console.error('Eski data.json ni ko\'chirishda xato:', err);
+    console.error("Eski data.json ni ko'chirishda xato:", err);
   }
 }
 
@@ -852,7 +851,7 @@ async function startServer() {
 
   const server = http.createServer((req, res) => {
     handleRequest(req, res).catch((err) => {
-      console.error("So'rovni ishlashda xato:", err);
+      console.error("So'rovni ishlashda xato:", err && err.stack ? err.stack : err);
       if (!res.headersSent) {
         sendJson(res, 500, { error: 'Ichki server xatosi' });
       }
@@ -866,6 +865,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error("Serverni ishga tushirib bo'lmadi:", err);
+  console.error("Serverni ishga tushirib bo'lmadi:", err && err.stack ? err.stack : err);
   process.exit(1);
 });
