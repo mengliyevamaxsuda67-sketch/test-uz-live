@@ -15,7 +15,7 @@ const TEACHER_PASSWORD = String(process.env.TEACHER_PASSWORD || 'Ustoz12345!');
 
 if (!process.env.TEACHER_PASSWORD) {
   console.warn(
-    "DIQQAT: standart parol ishlatilmoqda. Internetga qo'ymasdan oldin TEACHER_PASSWORD o'zgaruvchisini o'rnating!"
+    "DIQQAT: standart parol ishlatilmoqda. Saytni ishga tushirgach TEACHER_PASSWORD o'zgaruvchisini o'rnating!"
   );
 }
 
@@ -27,6 +27,9 @@ function uid(len = 8) {
 }
 
 function signToken(payloadObj) {
+  if (!SECRET || typeof SECRET !== 'string') {
+    throw new Error('SECRET kaliti tayyor emas');
+  }
   const body = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
   const sig = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
   return `${body}.${sig}`;
@@ -216,7 +219,6 @@ function broadcastGame(game) {
       ? Math.max(0, Math.ceil((game.qEndsAt - Date.now()) / 1000))
       : 0;
 
-  // Host
   for (const hostRes of game.hostClients) {
     const payload = {
       pin: game.pin,
@@ -250,7 +252,6 @@ function broadcastGame(game) {
     sendSse(hostRes, 'state', payload);
   }
 
-  // Players
   for (const [pid, p] of game.players.entries()) {
     const me = board.find((b) => b.pid === pid);
     for (const pRes of p.clients) {
@@ -381,12 +382,16 @@ function closeGame(pin) {
   game.state = 'closed';
   for (const hostRes of game.hostClients) {
     sendSse(hostRes, 'closed', { pin });
-    try { hostRes.end(); } catch {}
+    try {
+      hostRes.end();
+    } catch {}
   }
   for (const p of game.players.values()) {
     for (const pRes of p.clients) {
       sendSse(pRes, 'closed', { pin });
-      try { pRes.end(); } catch {}
+      try {
+        pRes.end();
+      } catch {}
     }
   }
   games.delete(pin);
@@ -414,15 +419,16 @@ function serveStatic(req, res, pathname) {
     return;
   }
   const ext = path.extname(resolved).toLowerCase();
-  const mime = {
-    '.html': 'text/html; charset=utf-8',
-    '.js': 'application/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
-    '.svg': 'image/svg+xml',
-    '.png': 'image/png',
-    '.ico': 'image/x-icon',
-  }[ext] || 'application/octet-stream';
+  const mime =
+    {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.ico': 'image/x-icon',
+    }[ext] || 'application/octet-stream';
 
   res.writeHead(200, { 'Content-Type': mime });
   fs.createReadStream(resolved).pipe(res);
@@ -436,7 +442,6 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { ok: true });
   }
 
-  // SSE stream
   if (pathname === '/api/events' && req.method === 'GET') {
     const role = urlObj.searchParams.get('role');
     const pin = String(urlObj.searchParams.get('pin') || '').trim();
@@ -451,7 +456,7 @@ async function handleRequest(req, res) {
       const key = urlObj.searchParams.get('key');
       if (key !== game.hostKey) {
         res.writeHead(403);
-        res.end('Ruxsat yoq');
+        res.end("Ruxsat yo'q");
         return;
       }
       res.writeHead(200, {
@@ -502,7 +507,6 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // Login
   if (pathname === '/api/login' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -518,7 +522,6 @@ async function handleRequest(req, res) {
     }
   }
 
-  // Quizzes
   if (pathname === '/api/quizzes') {
     if (!isAuthed(req)) return sendJson(res, 401, { error: 'Avtorizatsiya talab qilinadi' });
     if (req.method === 'GET') {
@@ -574,7 +577,6 @@ async function handleRequest(req, res) {
     }
   }
 
-  // History
   if (pathname === '/api/history') {
     if (!isAuthed(req)) return sendJson(res, 401, { error: 'Avtorizatsiya talab qilinadi' });
     if (req.method === 'GET') {
@@ -591,7 +593,6 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { ok: true });
   }
 
-  // Create game
   if (pathname === '/api/games' && req.method === 'POST') {
     if (!isAuthed(req)) return sendJson(res, 401, { error: 'Avtorizatsiya talab qilinadi' });
     try {
@@ -623,7 +624,6 @@ async function handleRequest(req, res) {
     }
   }
 
-  // Join game
   if (pathname === '/api/join' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -662,7 +662,6 @@ async function handleRequest(req, res) {
     }
   }
 
-  // Host actions
   const hostActionMatch = /^\/api\/games\/(\d{6})\/host$/.exec(pathname);
   if (hostActionMatch && req.method === 'POST') {
     const pin = hostActionMatch[1];
@@ -671,7 +670,7 @@ async function handleRequest(req, res) {
     try {
       const body = await readBody(req);
       if (!body.key || body.key !== game.hostKey) {
-        return sendJson(res, 403, { error: 'Host kaliti noto\'g\'ri' });
+        return sendJson(res, 403, { error: "Host kaliti noto'g'ri" });
       }
       const action = body.action;
 
@@ -688,7 +687,7 @@ async function handleRequest(req, res) {
 
       if (action === 'next') {
         if (game.state !== 'reveal') {
-          return sendJson(res, 400, { error: 'Hozir keyingi bosqichga o\'tib bo\'lmaydi' });
+          return sendJson(res, 400, { error: "Hozir keyingi bosqichga o'tib bo'lmaydi" });
         }
         startQuestionPhase(game, game.qIndex + 1);
         return sendJson(res, 200, { ok: true });
@@ -714,7 +713,9 @@ async function handleRequest(req, res) {
         if (!p) return sendJson(res, 404, { error: "O'yinchi topilmadi" });
         for (const pRes of p.clients) {
           sendSse(pRes, 'kicked', { pid });
-          try { pRes.end(); } catch {}
+          try {
+            pRes.end();
+          } catch {}
         }
         game.players.delete(pid);
         game.answers.delete(pid);
@@ -733,7 +734,6 @@ async function handleRequest(req, res) {
     }
   }
 
-  // Player answer
   if (pathname === '/api/answer' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -807,7 +807,7 @@ async function seedIfNeeded() {
   if (count === 0) {
     await db.insertQuiz({
       id: uid(8),
-      title: "Namuna test: Umumiy bilimlar",
+      title: 'Namuna test: Umumiy bilimlar',
       questions: [
         {
           text: "O'zbekiston poytaxti qaysi shahar?",
@@ -817,7 +817,7 @@ async function seedIfNeeded() {
           time: 15,
         },
         {
-          text: "Quyosh Yer atrofida aylanadimi?",
+          text: 'Quyosh Yer atrofida aylanadimi?',
           type: 'tf',
           options: ["To'g'ri", "Noto'g'ri"],
           correct: 1,
@@ -845,7 +845,12 @@ async function importLegacyIfExists() {
 
 async function startServer() {
   await db.open(DATA_DIR);
-  SECRET = await db.getSecret();
+  const loadedSecret = await db.getSecret();
+  if (!loadedSecret || typeof loadedSecret !== 'string') {
+    throw new Error('SECRET kaliti bazadan olinmadi');
+  }
+  SECRET = loadedSecret;
+
   await importLegacyIfExists();
   await seedIfNeeded();
 
