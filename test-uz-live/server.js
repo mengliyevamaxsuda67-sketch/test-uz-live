@@ -19,7 +19,9 @@ if (!process.env.TEACHER_PASSWORD) {
   );
 }
 
-let SECRET = '';
+let SECRET =
+  String(process.env.SESSION_SECRET || process.env.SECRET || '').trim() ||
+  crypto.randomBytes(32).toString('hex');
 const games = new Map(); // pin -> game state
 
 function uid(len = 8) {
@@ -36,7 +38,7 @@ function signToken(payloadObj) {
 }
 
 function verifyToken(token) {
-  if (!token || typeof token !== 'string' || !SECRET) return null;
+  if (!token || typeof token !== 'string' || !SECRET || typeof SECRET !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
@@ -845,11 +847,16 @@ async function importLegacyIfExists() {
 
 async function startServer() {
   await db.open(DATA_DIR);
-  const loadedSecret = await db.getSecret();
-  if (!loadedSecret || typeof loadedSecret !== 'string') {
-    throw new Error('SECRET kaliti bazadan olinmadi');
+  if (typeof db.getSecret === 'function') {
+    try {
+      const loadedSecret = await db.getSecret();
+      if (typeof loadedSecret === 'string' && loadedSecret.trim()) {
+        SECRET = loadedSecret.trim();
+      }
+    } catch (err) {
+      console.warn("Bazadan SECRET olinmadi, zaxira kalit ishlatiladi:", err.message);
+    }
   }
-  SECRET = loadedSecret;
 
   await importLegacyIfExists();
   await seedIfNeeded();
